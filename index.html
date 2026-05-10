@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OrbitFlow — AI Agent Workflow Orchestrator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+    <style>
+        /* ═══════════════════════════════════════════
+           RESET & BASE
+           ═══════════════════════════════════════════ */
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-0: #050810;
+            --bg-1: #0a0f1c;
+            --bg-2: #111827;
+            --bg-3: #1a2236;
+            --bg-4: #222d44;
+            --border: #1e293b;
+            --border-light: #334155;
+            --accent: #00d4ff;
+            --accent-dim: #0891b2;
+            --accent-glow: rgba(0, 212, 255, 0.12);
+            --green: #22c55e;
+            --green-glow: rgba(34, 197, 94, 0.12);
+            --purple: #a78bfa;
+            --purple-glow: rgba(167, 139, 250, 0.12);
+            --amber: #f59e0b;
+            --amber-glow: rgba(245, 158, 11, 0.12);
+            --red: #ef4444;
+            --text-1: #e2e8f0;
+            --text-2: #94a3b8;
+            --text-3: #64748b;
+            --text-4: #475569;
+            --sidebar-w: 256px;
+            --topbar-h: 72px;
+        }
+
+        html, body { height: 100%; }
+
+        body {
+            font-family: 'DM Mono', monospace;
+            font-size: 13px;
+            color: var(--text-1);
+            background: var(--bg-0);
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* Subtle grain overlay */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+            opacity: 0.5;
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        /* ═══════════════════════════════════════════
+           SCROLLBAR
+           ═══════════════════════════════════════════ */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--bg-4); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--border-light); }
+
+        /* ═══════════════════════════════════════════
+           SIDEBAR
+           ═══════════════════════════════════════════ */
+        .sidebar {
+            width: var(--sidebar-w);
+            min-width: var(--sidebar-w);
+            height: 100vh;
+            background: var(--bg-1);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            padding: 20px 0;
+            position: relative;
+            z-index: 10;
+        }
+
+        .logo {
+            padding: 0 24px 28px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--accent), #0066ff);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.25);
+        }
+
+        .logo-text {
+            font-family: 'Syne', sans-serif;
+            font-weight: 800;
+            font-size: 20px;
+            letter-spacing: -0.02em;
+            color: var(--text-1);
+        }
+
+        .logo-text span { color: var(--accent); }
+
+        .sidebar-nav { flex: 1; padding: 0 12px; }
+
+        .nav-section-label {
+            font-size: 10px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-4);
+            padding: 16px 12px 8px;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 12px;
+            border-radius: 8px;
+            color: var(--text-3);
+            text-decoration: none;
+            font-size: 13px;
+            transition: all 0.15s ease;
+            cursor: pointer;
+            margin-bottom: 2px;
+        }
+
+        .nav-item:hover {
+            background: var(--bg-2);
+            color: var(--text-2);
+        }
+
+        .nav-item.active {
+            background: var(--accent-glow);
+            color: var(--accent);
+        }
+
+        .nav-item svg {
+            width: 18px;
+            height: 18px;
+            opacity: 0.7;
+            flex-shrink: 0;
+        }
+
+        .nav-item.active svg { opacity: 1; }
+
+        .sidebar-footer {
+            padding: 16px 16px 0;
+            border-top: 1px solid var(--border);
+            margin-top: 8px;
+        }
+
+        .model-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 14px;
+            background: var(--bg-2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            font-size: 11px;
+            color: var(--text-2);
+        }
+
+        .model-badge .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 8px rgba(34, 197, 94, 0.5);
+        }
+
+        /* ═══════════════════════════════════════════
+           MAIN AREA
+           ═══════════════════════════════════════════ */
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background:
+                radial-gradient(ellipse at 10% 90%, rgba(0, 212, 255, 0.03) 0%, transparent 50%),
+                radial-gradient(ellipse at 90% 10%, rgba(167, 139, 250, 0.02) 0%, transparent 50%),
+                var(--bg-0);
+        }
+
+        /* ═══════════════════════════════════════════
+           TOP BAR
+           ═══════════════════════════════════════════ */
+        .topbar {
+            height: var(--topbar-h);
+            padding: 0 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .topbar::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+            opacity: 0.2;
+        }
+
+        .topbar-left h1 {
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            font-size: 20px;
+            color: var(--text-1);
+            letter-spacing: -0.01em;
+        }
+
+        .topbar-left .subtitle {
+            font-size: 12px;
+            color: var(--text-3);
+            margin-top: 2px;
+        }
+
+        .topbar-right { display: flex; align-items: center; gap: 12px; }
+
+        .run-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 22px;
+            background: linear-gradient(135deg, var(--accent), #0088cc);
+            border: none;
+            border-radius: 10px;
+            color: #fff;
+            font-family: 'DM Mono', monospace;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.2);
+            letter-spacing: 0.02em;
+        }
+
+        .run-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 0 30px rgba(0, 212, 255, 0.35);
+        }
+
+        .run-btn:active { transform: translateY(0); }
+
+        .run-btn.running {
+            background: linear-gradient(135deg, var(--amber), #cc7700);
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.2);
+            pointer-events: none;
+        }
+
+        .run-btn .spinner {
+            width: 14px;
+            height: 14px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            display: none;
+        }
+
+        .run-btn.running .spinner { display: block; }
+        .run-btn.running .play-icon { display: none; }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ═══════════════════════════════════════════
+           CONTENT WRAPPER
+           ═══════════════════════════════════════════ */
+        .content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px 32px 32px;
+        }
+
+        /* ═══════════════════════════════════════════
+           PIPELINE SECTION
+           ═══════════════════════════════════════════ */
+        .section-label {
+            font-family: 'Syne', sans-serif;
+            font-weight: 600;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-3);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .section-label::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+        }
+
+        .pipeline-wrapper {
+            margin-bottom: 28px;
+        }
+
+        .progress-bar {
+            height: 3px;
+            background: var(--bg-3);
+            border-radius: 2px;
+            margin-bottom: 24px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent), var(--green));
+            border-radius: 2px;
+            transition: width 0.6s ease;
+        }
+
+        .pipeline {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0;
+            flex-wrap: wrap;
+        }
+
+        .agent-card {
+            width: 200px;
+            background: var(--bg-2);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 20px 16px;
+            text-align: center;
+            transition: all 0.35s ease;
+            position: relative;
+            cursor: default;
+        }
+
+        .agent-card:hover {
+            border-color: var(--border-light);
+            transform: translateY(-2px);
+        }
+
+        .agent-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            margin: 0 auto 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            transition: all 0.35s ease;
+        }
+
+        .agent-card[data-agent="research"] .agent-icon { background: var(--accent-glow); }
+        .agent-card[data-agent="code"] .agent-icon { background: var(--green-glow); }
+        .agent-card[data-agent="analysis"] .agent-icon { background: var(--purple-glow); }
+        .agent-card[data-agent="creative"] .agent-icon { background: var(--amber-glow); }
+
+        .agent-name {
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            font-size: 14px;
+            color: var(--text-1);
+            margin-bottom: 4px;
+        }
+
+        .agent-desc {
+            font-size: 11px;
+            color: var(--text-3);
+            line-height: 1.5;
+        }
+
+        .agent-status {
+            margin-top: 12px;
+            font-size: 11px;
+            font-weight: 500;
+            padding: 4px 10px;
+            border-radius: 6px;
+            display: inline-block;
+            color: var(--text-4);
+            background: var(--bg-3);
+            transition: all 0.35s ease;
+        }
+
+        /* Agent running state */
+        .agent-card.running {
+            border-color: var(--agent-color, var(--accent));
+            box-shadow: 0 0 25px var(--agent-glow, var(--accent-glow)), inset 0 0 25px var(--agent-glow, var(--accent-glow));
+        }
+
+        .agent-card.running .agent-status {
+            background: var(--agent-glow, var(--accent-glow));
+            color: var(--agent-color, var(--accent));
+        }
+
+        .agent-card.running .agent-icon {
+            animation: iconPulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes iconPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+
+        /* Agent complete state */
+        .agent-card.complete {
+            border-color: var(--green);
+            box-shadow: 0 0 20px var(--green-glow);
+        }
+
+        .agent-card.complete .agent-status {
+            background: var(--green-glow);
+            color: var(--green);
+        }
+
+        .agent-card[data-agent="research"] { --agent-color: var(--accent); --agent-glow: var(--accent-glow); }
+        .agent-card[data-agent="code"] { --agent-color: var(--green); --agent-glow: var(--green-glow); }
+        .agent-card[data-agent="analysis"] { --agent-color: var(--purple); --agent-glow: var(--purple-glow); }
+        .agent-card[data-agent="creative"] { --agent-color: var(--amber); --agent-glow: var(--amber-glow); }
+
+        /* Pipeline arrows */
+        .pipeline-arrow {
+            padding: 0 8px;
+            display: flex;
+            align-items: center;
+            color: var(--text-4);
+            transition: all 0.35s ease;
+        }
+
+        .pipeline-arrow svg { transition: all 0.35s ease; }
+
+        .pipeline-arrow.active { color: var(--accent); }
+        .pipeline-arrow.active svg path { stroke: var(--accent); }
+        .pipeline-arrow.complete svg path { stroke: var(--green); }
+
+        .pipeline-arrow.active svg .flow-line {
+            stroke-dasharray: 6 4;
+            animation: flowArrow 0.5s linear infinite;
+        }
+
+        @keyframes flowArrow {
+            to { stroke-dashoffset: -10; }
+        }
+
+        /* ═══════════════════════════════════════════
+           OUTPUT SECTION
+           ═══════════════════════════════════════════ */
+        .output-grid {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 20px;
+            min-height: 380px;
+        }
+
+        @media (max-width: 1200px) {
+            .output-grid { grid-template-columns: 1fr; }
+        }
+
+        .panel {
+            background: var(--bg-1);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-header {
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        .panel-title {
+            font-family: 'Syne', sans-serif;
+            font-weight: 600;
+            font-size: 13px;
+            color: var(--text-2);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-4);
+            transition: all 0.3s ease;
+        }
+
+        .status-dot.idle { background: var(--text-4); }
+        .status-dot.running { background: var(--amber); box-shadow: 0 0 8px rgba(245, 158, 11, 0.5); animation: pulse 1.5s infinite; }
+        .status-dot.complete { background: var(--green); box-shadow: 0 0 8px rgba(34, 197, 94, 0.5); }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        /* Console */
+        .console-body {
+            flex: 1;
+            padding: 16px 18px;
+            overflow-y: auto;
+            font-size: 12px;
+            line-height: 1.8;
+            min-height: 300px;
+        }
+
+        .console-line {
+            color: var(--text-2);
+            opacity: 0;
+            animation: lineAppear 0.2s ease forwards;
+        }
+
+        .console-line .prefix {
+            color: var(--text-4);
+            margin-right: 6px;
+        }
+
+        .console-line.system {
+            color: var(--text-4);
+            font-style: italic;
+        }
+
+        .console-line.success {
+            color: var(--green);
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 7px;
+            height: 14px;
+            background: var(--accent);
+            margin-left: 1px;
+            vertical-align: text-bottom;
+            animation: blink 0.6s step-end infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        @keyframes lineAppear {
+            from { opacity: 0; transform: translateX(-4px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .console-welcome {
+            color: var(--text-4);
+            font-size: 12px;
+            padding: 20px 0;
+        }
+
+        .console-welcome span { color: var(--accent); }
+
+        /* Stats Panel */
+        .stats-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .stats-metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            padding: 16px 18px;
+        }
+
+        .metric-card {
+            background: var(--bg-2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+        }
+
+        .metric-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-4);
+            margin-bottom: 6px;
+        }
+
+        .metric-value {
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            font-size: 22px;
+            color: var(--text-1);
+        }
+
+        .metric-value.accent { color: var(--accent); }
+        .metric-value.green { color: var(--green); }
+        .metric-value.purple { color: var(--purple); }
+        .metric-value.amber { color: var(--amber); }
+
+        .metric-unit {
+            font-size: 11px;
+            font-weight: 400;
+            color: var(--text-3);
+            margin-left: 2px;
+        }
+
+        /* Donut chart */
+        .chart-container {
+            padding: 16px 18px;
+        }
+
+        .chart-container canvas {
+            width: 100%;
+            height: 180px;
+            display: block;
+        }
+
+        .chart-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 16px;
+            padding: 0 18px 16px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            color: var(--text-3);
+        }
+
+        .legend-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 3px;
+        }
+
+        /* Bar chart */
+        .bar-chart-container canvas {
+            width: 100%;
+            height: 150px;
+            display: block;
+        }
+
+        /* ═══════════════════════════════════════════
+           ANIMATIONS
+           ═══════════════════════════════════════════ */
+        .fade-in {
+            opacity: 0;
+            animation: fadeUp 0.5s ease forwards;
+        }
+
+        .fade-in:nth-child(2) { animation-delay: 0.05s; }
+        .fade-in:nth-child(3) { animation-delay: 0.1s; }
+        .fade-in:nth-child(4) { animation-delay: 0.15s; }
+        .fade-in:nth-child(5) { animation-delay: 0.2s; }
+        .fade-in:nth-child(6) { animation-delay: 0.25s; }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Completion flash */
+        .completion-flash {
+            position: fixed;
+            inset: 0;
+            background: var(--green);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 100;
+            animation: flash 0.6s ease;
+        }
+
+        @keyframes flash {
+            0% { opacity: 0.08; }
+            100% { opacity: 0; }
+        }
+
+        /* ═══════════════════════════════════════════
+           RESPONSIVE
+           ═══════════════════════════════════════════ */
+        @media (max-width: 960px) {
+            .sidebar { display: none; }
+            .output-grid { grid-template-columns: 1fr; }
+        }
+
+        @media (max-width: 700px) {
+            .pipeline { flex-direction: column; }
+            .pipeline-arrow { transform: rotate(90deg); padding: 4px 0; }
+            .agent-card { width: 100%; max-width: 260px; }
+            .topbar { padding: 0 16px; }
+            .content { padding: 16px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- ═══════════ SIDEBAR ═══════════ -->
+    <aside class="sidebar">
+        <div class="logo">
+            <div class="logo-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3"/>
+                    <path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/>
+                </svg>
+            </div>
+            <div class="logo-text">Orbit<span>Flow</span></div>
+        </div>
+
+        <nav class="sidebar-nav">
+            <div class="nav-section-label">Main</div>
+            <a class="nav-item active" href="#">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+                Dashboard
+            </a>
+            <a class="nav-item" href="#">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                Workflows
+            </a>
+            <a class="nav-item" href="#">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                Agents
+            </a>
+
+            <div class="nav-section-label">Analytics</div>
+            <a class="nav-item" href="#">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+                Token Analytics
+            </a>
+            <a class="nav-item" href="#">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
+                Performance
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="model-badge">
+                <div class="dot"></div>
+                Powered by MiMo V2.5
+            </div>
+        </div>
+    </aside>
+
+    <!-- ═══════════ MAIN ═══════════ -->
+    <main class="main">
+        <header class="topbar">
+            <div class="topbar-left">
+                <h1>Data Pipeline Pro</h1>
+                <p class="subtitle">Multi-agent research & analysis workflow</p>
+            </div>
+            <div class="topbar-right">
+                <button class="run-btn" id="runBtn" onclick="runPipeline()">
+                    <span class="play-icon">▶</span>
+                    <span class="spinner"></span>
+                    <span class="btn-text">Run Workflow</span>
+                </button>
+            </div>
+        </header>
+
+        <div class="content">
+            <!-- PIPELINE -->
+            <div class="pipeline-wrapper fade-in">
+                <div class="section-label">Agent Pipeline</div>
+                <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+                <div class="pipeline">
+                    <div class="agent-card" data-agent="research">
+                        <div class="agent-icon">🔍</div>
+                        <div class="agent-name">Research</div>
+                        <div class="agent-desc">Multi-source data retrieval & knowledge extraction</div>
+                        <div class="agent-status">Idle</div>
+                    </div>
+                    <div class="pipeline-arrow" id="arrow-0">
+                        <svg width="44" height="24" viewBox="0 0 44 24" fill="none">
+                            <path class="flow-line" d="M2 12 L34 12" stroke="#334155" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M30 6 L38 12 L30 18" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                        </svg>
+                    </div>
+                    <div class="agent-card" data-agent="code">
+                        <div class="agent-icon">💻</div>
+                        <div class="agent-name">Code</div>
+                        <div class="agent-desc">Automated code generation, testing & optimization</div>
+                        <div class="agent-status">Idle</div>
+                    </div>
+                    <div class="pipeline-arrow" id="arrow-1">
+                        <svg width="44" height="24" viewBox="0 0 44 24" fill="none">
+                            <path class="flow-line" d="M2 12 L34 12" stroke="#334155" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M30 6 L38 12 L30 18" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                        </svg>
+                    </div>
+                    <div class="agent-card" data-agent="analysis">
+                        <div class="agent-icon">📊</div>
+                        <div class="agent-name">Analysis</div>
+                        <div class="agent-desc">Statistical analysis, pattern detection & insights</div>
+                        <div class="agent-status">Idle</div>
+                    </div>
+                    <div class="pipeline-arrow" id="arrow-2">
+                        <svg width="44" height="24" viewBox="0 0 44 24" fill="none">
+                            <path class="flow-line" d="M2 12 L34 12" stroke="#334155" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M30 6 L38 12 L30 18" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                        </svg>
+                    </div>
+                    <div class="agent-card" data-agent="creative">
+                        <div class="agent-icon">✍️</div>
+                        <div class="agent-name">Creative</div>
+                        <div class="agent-desc">Report writing, summarization & final presentation</div>
+                        <div class="agent-status">Idle</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- OUTPUT -->
+            <div class="section-label fade-in">Execution Output</div>
+            <div class="output-grid fade-in">
+                <!-- Console -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <span class="status-dot" id="statusDot"></span>
+                            Console
+                        </div>
+                        <span style="font-size:11px;color:var(--text-4)" id="runTimer"></span>
+                    </div>
+                    <div class="console-body" id="console">
+                        <div class="console-welcome">
+                            Ready to execute workflow. Click <span style="color:var(--accent);">"Run Workflow"</span> to start the multi-agent pipeline.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stats -->
+                <div class="stats-panel">
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-title">Token Usage</div>
+                        </div>
+                        <div class="stats-metrics">
+                            <div class="metric-card">
+                                <div class="metric-label">This Run</div>
+                                <div class="metric-value accent" id="metricTokens">0</div>
+                            </div>
+                            <div class="metric-card">
+                                <div class="metric-label">Agents</div>
+                                <div class="metric-value green" id="metricAgents">0<span class="metric-unit">/4</span></div>
+                            </div>
+                            <div class="metric-card">
+                                <div class="metric-label">Latency</div>
+                                <div class="metric-value purple" id="metricLatency">—</div>
+                            </div>
+                            <div class="metric-card">
+                                <div class="metric-label">Success</div>
+                                <div class="metric-value amber" id="metricSuccess">—</div>
+                            </div>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="donutChart"></canvas>
+                        </div>
+                        <div class="chart-legend" id="donutLegend"></div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-title">7-Day Consumption</div>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="barChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        /* ═══════════════════════════════════════════
+           STATE
+           ═══════════════════════════════════════════ */
+        let isRunning = false;
+        let runStartTime = null;
+        let timerInterval = null;
+        let currentTokens = 0;
+
+        const agentColors = {
+            research: '#00d4ff',
+            code: '#22c55e',
+            analysis: '#a78bfa',
+            creative: '#f59e0b'
+        };
+
+        const agentNames = ['Research', 'Code', 'Analysis', 'Creative'];
+
+        // Historical data for 7-day chart
+        const dailyData = [
+            { label: 'Mon', value: 42300 },
+            { label: 'Tue', value: 67800 },
+            { label: 'Wed', value: 53200 },
+            { label: 'Thu', value: 89400 },
+            { label: 'Fri', value: 71600 },
+            { label: 'Sat', value: 38900 },
+            { label: 'Today', value: 0 }
+        ];
+
+        // Token distribution per agent (updated during run)
+        const tokenDistribution = [
+            { label: 'Research', value: 0, color: '#00d4ff' },
+            { label: 'Code', value: 0, color: '#22c55e' },
+            { label: 'Analysis', value: 0, color: '#a78bfa' },
+            { label: 'Creative', value: 0, color: '#f59e0b' }
+        ];
+
+        /* ═══════════════════════════════════════════
+           PIPELINE AGENT DEFINITIONS
+           ═══════════════════════════════════════════ */
+        const agents = [
+            {
+                name: 'Research Agent',
+                tokens: 8420,
+                outputs: [
+                    { text: '🔍 Analyzing user requirements: multi-source data aggregation engine...', delay: 40 },
+                    { text: '📂 Scanning knowledge base... discovered 3 key data sources (arXiv, Semantic Scholar, PubMed)', delay: 35 },
+                    { text: '🌐 Fetching and parsing API schemas: 47 endpoints across 3 providers', delay: 30 },
+                    { text: '📋 Extracted 142 relevant records, 23 high-relevance items flagged for deep analysis', delay: 25 },
+                ]
+            },
+            {
+                name: 'Code Agent',
+                tokens: 15680,
+                outputs: [
+                    { text: '💻 Generating project scaffold: Python 3.12 + FastAPI + Redis + PostgreSQL', delay: 40 },
+                    { text: '⚙️ Building async data pipeline with retry logic, rate limiting & circuit breaker', delay: 30 },
+                    { text: '🧪 Auto-generating unit tests... coverage: 94.2% (186/198 assertions passing)', delay: 28 },
+                    { text: '📦 Code generation complete: 1,247 lines across 12 modules, 0 critical issues', delay: 25 },
+                ]
+            },
+            {
+                name: 'Analysis Agent',
+                tokens: 11340,
+                outputs: [
+                    { text: '📊 Initializing data cleaning pipeline... removed 12 duplicates, normalized 3 schemas', delay: 40 },
+                    { text: '📈 Running statistical suite: correlation matrix, regression, k-means clustering', delay: 32 },
+                    { text: '🎯 Pattern detection: 5 key trends identified, 2 anomalies flagged (confidence > 95%)', delay: 28 },
+                    { text: '✅ Analysis complete: 8 visualizations generated, 3 actionable insights extracted', delay: 25 },
+                ]
+            },
+            {
+                name: 'Creative Agent',
+                tokens: 9560,
+                outputs: [
+                    { text: '✍️ Generating research report outline: executive summary, methodology, findings...', delay: 40 },
+                    { text: '📝 Writing core content: 3,200 words of in-depth analysis with inline citations', delay: 30 },
+                    { text: '🎨 Formatting output: responsive layout, data viz embeds, interactive tables', delay: 28 },
+                    { text: '✅ Final deliverable complete: full report + executive summary + dashboard export', delay: 25 },
+                ]
+            }
+        ];
+
+        /* ═══════════════════════════════════════════
+           UTILITY
+           ═══════════════════════════════════════════ */
+        function delay(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function formatNumber(n) {
+            return n.toLocaleString();
+        }
+
+        /* ═══════════════════════════════════════════
+           CONSOLE
+           ═══════════════════════════════════════════ */
+        function clearConsole() {
+            const c = document.getElementById('console');
+            c.innerHTML = '';
+        }
+
+        async function typeLine(text, charDelay = 20) {
+            const c = document.getElementById('console');
+            const line = document.createElement('div');
+            line.className = 'console-line';
+            c.appendChild(line);
+
+            const cursor = document.createElement('span');
+            cursor.className = 'cursor';
+            line.appendChild(cursor);
+
+            for (let i = 0; i < text.length; i++) {
+                cursor.before(document.createTextNode(text[i]));
+                c.scrollTop = c.scrollHeight;
+                await delay(charDelay + Math.random() * 10);
+            }
+
+            cursor.remove();
+            c.scrollTop = c.scrollHeight;
+        }
+
+        function addSystemLine(text) {
+            const c = document.getElementById('console');
+            const line = document.createElement('div');
+            line.className = 'console-line system';
+            line.textContent = text;
+            c.appendChild(line);
+            c.scrollTop = c.scrollHeight;
+        }
+
+        function addSuccessLine(text) {
+            const c = document.getElementById('console');
+            const line = document.createElement('div');
+            line.className = 'console-line success';
+            line.textContent = text;
+            c.appendChild(line);
+            c.scrollTop = c.scrollHeight;
+        }
+
+        /* ═══════════════════════════════════════════
+           AGENT CARD STATES
+           ═══════════════════════════════════════════ */
+        function setAgentState(index, state) {
+            const cards = document.querySelectorAll('.agent-card');
+            const card = cards[index];
+            if (!card) return;
+            card.classList.remove('running', 'complete');
+            if (state !== 'idle') card.classList.add(state);
+            card.querySelector('.agent-status').textContent =
+                state === 'idle' ? 'Idle' : state === 'running' ? 'Running...' : 'Complete ✓';
+        }
+
+        function setArrowState(index, state) {
+            const arrow = document.getElementById(`arrow-${index}`);
+            if (!arrow) return;
+            arrow.classList.remove('active', 'complete');
+            if (state !== 'idle') arrow.classList.add(state);
+
+            const paths = arrow.querySelectorAll('path');
+            const color = state === 'active' ? '#00d4ff' : state === 'complete' ? '#22c55e' : '#334155';
+            paths.forEach(p => p.setAttribute('stroke', color));
+        }
+
+        function resetPipeline() {
+            document.querySelectorAll('.agent-card').forEach(c => {
+                c.classList.remove('running', 'complete');
+                c.querySelector('.agent-status').textContent = 'Idle';
+            });
+            for (let i = 0; i < 3; i++) setArrowState(i, 'idle');
+            document.getElementById('progressFill').style.width = '0%';
+        }
+
+        /* ═══════════════════════════════════════════
+           STATUS DOT
+           ═══════════════════════════════════════════ */
+        function setStatus(state) {
+            const dot = document.getElementById('statusDot');
+            dot.className = 'status-dot ' + state;
+        }
+
+        /* ═══════════════════════════════════════════
+           TIMER
+           ═══════════════════════════════════════════ */
+        function startTimer() {
+            runStartTime = Date.now();
+            const el = document.getElementById('runTimer');
+            timerInterval = setInterval(() => {
+                const s = ((Date.now() - runStartTime) / 1000).toFixed(1);
+                el.textContent = s + 's';
+            }, 100);
+        }
+
+        function stopTimer() {
+            clearInterval(timerInterval);
+        }
+
+        /* ═══════════════════════════════════════════
+           TOKEN COUNTER
+           ═══════════════════════════════════════════ */
+        function animateTokenCount(target) {
+            const el = document.getElementById('metricTokens');
+            const start = currentTokens;
+            const diff = target - start;
+            const duration = 600;
+            const startTime = Date.now();
+
+            function step() {
+                const elapsed = Date.now() - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const eased = 1 - Math.pow(1 - progress, 3);
+                const val = Math.round(start + diff * eased);
+                el.textContent = formatNumber(val);
+                if (progress < 1) requestAnimationFrame(step);
+            }
+            requestAnimationFrame(step);
+            currentTokens = target;
+        }
+
+        /* ═══════════════════════════════════════════
+           CHARTS
+           ═══════════════════════════════════════════ */
+        function drawDonut(data, animate = true) {
+            const canvas = document.getElementById('donutChart');
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            const w = rect.width;
+            const h = rect.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            const radius = Math.min(cx, cy) - 24;
+            const lineWidth = 22;
+
+            let total = data.reduce((s, d) => s + d.value, 0);
+            if (total === 0) {
+                // Draw empty ring
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                ctx.lineWidth = lineWidth;
+                ctx.strokeStyle = '#1e293b';
+                ctx.stroke();
+
+                ctx.fillStyle = '#475569';
+                ctx.font = '700 22px Syne, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('0', cx, cy - 8);
+                ctx.font = '400 11px "DM Mono", monospace';
+                ctx.fillStyle = '#64748b';
+                ctx.fillText('Total Tokens', cx, cy + 14);
+                return;
+            }
+
+            let startAngle = -Math.PI / 2;
+            const gap = 0.04;
+
+            data.forEach(d => {
+                if (d.value === 0) return;
+                const angle = (d.value / total) * Math.PI * 2 - gap;
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, startAngle, startAngle + Math.max(angle, 0.01));
+                ctx.lineWidth = lineWidth;
+                ctx.strokeStyle = d.color;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+                startAngle += angle + gap;
+            });
+
+            // Center text
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '700 24px Syne, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(formatNumber(total), cx, cy - 8);
+            ctx.font = '400 11px "DM Mono", monospace';
+            ctx.fillStyle = '#64748b';
+            ctx.fillText('Total Tokens', cx, cy + 14);
+
+            // Update legend
+            const legend = document.getElementById('donutLegend');
+            legend.innerHTML = data.map(d => `
+                <div class="legend-item">
+                    <div class="legend-dot" style="background:${d.color}"></div>
+                    ${d.label}: ${formatNumber(d.value)}
+                </div>
+            `).join('');
+        }
+
+        function drawBarChart(data) {
+            const canvas = document.getElementById('barChart');
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            const w = rect.width;
+            const h = rect.height;
+            const pad = { top: 16, right: 16, bottom: 32, left: 50 };
+            const cw = w - pad.left - pad.right;
+            const ch = h - pad.top - pad.bottom;
+            const maxVal = Math.max(...data.map(d => d.value), 10000);
+            const barCount = data.length;
+            const barW = cw / barCount * 0.55;
+            const gap = cw / barCount;
+
+            // Grid lines
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                const y = pad.top + (ch / 4) * i;
+                ctx.beginPath();
+                ctx.moveTo(pad.left, y);
+                ctx.lineTo(w - pad.right, y);
+                ctx.stroke();
+
+                const val = Math.round(maxVal * (1 - i / 4));
+                ctx.fillStyle = '#475569';
+                ctx.font = '10px "DM Mono", monospace';
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(val >= 1000 ? (val / 1000).toFixed(0) + 'k' : val, pad.left - 8, y);
+            }
+
+            // Bars
+            data.forEach((d, i) => {
+                const barH = maxVal > 0 ? (d.value / maxVal) * ch : 0;
+                const x = pad.left + i * gap + (gap - barW) / 2;
+                const y = pad.top + ch - barH;
+
+                const grad = ctx.createLinearGradient(x, y, x, pad.top + ch);
+                grad.addColorStop(0, d.value > 0 ? '#00d4ff' : '#1e293b');
+                grad.addColorStop(1, d.value > 0 ? '#005577' : '#111827');
+                ctx.fillStyle = grad;
+
+                ctx.beginPath();
+                const r = 3;
+                if (barH > r * 2) {
+                    ctx.moveTo(x + r, y);
+                    ctx.lineTo(x + barW - r, y);
+                    ctx.quadraticCurveTo(x + barW, y, x + barW, y + r);
+                    ctx.lineTo(x + barW, pad.top + ch);
+                    ctx.lineTo(x, pad.top + ch);
+                    ctx.lineTo(x, y + r);
+                    ctx.quadraticCurveTo(x, y, x + r, y);
+                } else {
+                    ctx.rect(x, y, barW, barH);
+                }
+                ctx.fill();
+
+                // Label
+                ctx.fillStyle = d.label === 'Today' ? '#00d4ff' : '#64748b';
+                ctx.font = d.label === 'Today' ? '600 10px "DM Mono", monospace' : '10px "DM Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'top';
+                ctx.fillText(d.label, x + barW / 2, pad.top + ch + 10);
+            });
+        }
+
+        /* ═══════════════════════════════════════════
+           PIPELINE EXECUTION
+           ═══════════════════════════════════════════ */
+        async function runPipeline() {
+            if (isRunning) return;
+            isRunning = true;
+
+            // UI updates
+            const btn = document.getElementById('runBtn');
+            btn.classList.add('running');
+            btn.querySelector('.btn-text').textContent = 'Running...';
+
+            // Reset
+            resetPipeline();
+            clearConsole();
+            setStatus('running');
+            startTimer();
+            currentTokens = 0;
+            tokenDistribution.forEach(d => d.value = 0);
+
+            addSystemLine(`[${new Date().toLocaleTimeString()}] Workflow "Data Pipeline Pro" started`);
+            addSystemLine(`───────────────────────────────────────────────`);
+            await delay(400);
+
+            let totalTokens = 0;
+            let completedAgents = 0;
+
+            for (let i = 0; i < agents.length; i++) {
+                const agent = agents[i];
+
+                // Activate agent
+                setAgentState(i, 'running');
+                if (i > 0) {
+                    setArrowState(i - 1, 'complete');
+                }
+                setArrowState(i, 'active');
+
+                addSystemLine(`\n[Stage ${i + 1}/4] ${agent.name} initializing...`);
+                await delay(500);
+
+                // Stream outputs
+                for (const output of agent.outputs) {
+                    await typeLine('  ' + output.text, output.delay);
+                    await delay(200);
+                }
+
+                // Complete agent
+                completedAgents++;
+                totalTokens += agent.tokens;
+                tokenDistribution[i].value = agent.tokens;
+
+                setAgentState(i, 'complete');
+                document.getElementById('metricAgents').innerHTML = `${completedAgents}<span class="metric-unit">/4</span>`;
+                document.getElementById('progressFill').style.width = `${(completedAgents / 4) * 100}%`;
+
+                animateTokenCount(totalTokens);
+                drawDonut(tokenDistribution);
+
+                // Update daily data
+                dailyData[6].value = totalTokens;
+                drawBarChart(dailyData);
+
+                addSuccessLine(`  ✓ ${agent.name} complete — ${formatNumber(agent.tokens)} tokens consumed`);
+                await delay(300);
+            }
+
+            // Finalize
+            setArrowState(2, 'complete');
+            const elapsed = ((Date.now() - runStartTime) / 1000).toFixed(1);
+
+            addSystemLine(`\n───────────────────────────────────────────────`);
+            addSuccessLine(`\n  ✅ Workflow completed successfully`);
+            addSystemLine(`  Total tokens: ${formatNumber(totalTokens)}`);
+            addSystemLine(`  Duration: ${elapsed}s`);
+            addSystemLine(`  Agents: 4/4 completed`);
+            addSystemLine(`  Status: All stages passed\n`);
+
+            // Update final metrics
+            document.getElementById('metricLatency').textContent = elapsed + 's';
+            document.getElementById('metricSuccess').innerHTML = '100<span class="metric-unit">%</span>';
+
+            stopTimer();
+            setStatus('complete');
+
+            // Completion flash
+            const flash = document.createElement('div');
+            flash.className = 'completion-flash';
+            document.body.appendChild(flash);
+            setTimeout(() => flash.remove(), 700);
+
+            // Reset button
+            btn.classList.remove('running');
+            btn.querySelector('.btn-text').textContent = 'Run Workflow';
+            isRunning = false;
+        }
+
+        /* ═══════════════════════════════════════════
+           INITIALIZATION
+           ═══════════════════════════════════════════ */
+        function init() {
+            drawDonut(tokenDistribution);
+            drawBarChart(dailyData);
+
+            // Handle resize
+            let resizeTimer;
+            window.addEventListener('resize', () => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(() => {
+                    drawDonut(tokenDistribution);
+                    drawBarChart(dailyData);
+                }, 150);
+            });
+        }
+
+        init();
+    </script>
+</body>
+</html>
